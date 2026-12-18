@@ -1,5 +1,6 @@
 package com.seedfinding.mcbiome.layer.noise;
 
+import com.seedfinding.mcbiome.biome.Biome;
 import com.seedfinding.mcbiome.biome.BiomePoint;
 import com.seedfinding.mcbiome.biome.Biomes;
 import com.seedfinding.mcbiome.layer.IntBiomeLayer;
@@ -9,10 +10,8 @@ import com.seedfinding.mccore.version.MCVersion;
 import com.seedfinding.mcnoise.noise.DoublePerlinNoiseSampler;
 
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 public class MultiNoiseLayer17 extends IntBiomeLayer {
 
@@ -52,6 +51,11 @@ public class MultiNoiseLayer17 extends IntBiomeLayer {
 	}
 
 	@Override
+	public int get(int x, int y, int z) {
+		return super.get(x, this.is3D ? y : 0, z);
+	}
+
+	@Override
 	public int sample(int x, int y, int z) {
 		if(this.biomePoints == null) return Biomes.THE_VOID.getId();
 		y = this.is3D ? y : 0;
@@ -62,8 +66,17 @@ public class MultiNoiseLayer17 extends IntBiomeLayer {
 			(float)this.altitude.sample(x, y, z),
 			(float)this.weirdness.sample(x, y, z), 0.0F);
 
-		return Stream.of(this.biomePoints).min(Comparator.comparing(m -> m.distanceTo(point)))
-			.map(BiomePoint::getBiome).orElse(Biomes.THE_VOID).getId();
+		BiomePoint nearest = null;
+		float bestDistance = Float.POSITIVE_INFINITY;
+		for (BiomePoint candidate : this.biomePoints) {
+			float distance = candidate.distanceTo(point);
+			if (nearest == null || Float.compare(distance, bestDistance) < 0) {
+				nearest = candidate;
+				bestDistance = distance;
+			}
+		}
+		Biome biome = nearest == null ? null : nearest.getBiome();
+		return biome == null ? Biomes.THE_VOID.getId() : biome.getId();
 	}
 
 	public static class NoiseSettings {

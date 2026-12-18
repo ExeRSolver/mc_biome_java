@@ -15,9 +15,9 @@ import com.seedfinding.mcseed.rand.JRand;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 /**
@@ -34,13 +34,19 @@ public class StaticNoiseSource {
 	public static final OctaveSimplexNoiseSampler BIOME_INFO_NOISE = new OctaveSimplexNoiseSampler(new JRand(2345L), IntStream.of(0));
 
 	public static final FloatLayerCache TEMPERATURE_CACHE = new FloatLayerCache(1024);
-	// since valley noise are computed as seed + 1,2,3,4 we need to cache those generator to avoid making them again
-	// for that we do so incrementally by invalidating olds seeds (we assume an order for each BiomeSource)
-	private static final int THRESHOLD_VALLEY = Runtime.getRuntime().availableProcessors() * 4 * 2;
-	private static final HashMap<Long, OctavePerlinNoiseSampler> CACHED_VALLEY_NOISE = new HashMap<>(THRESHOLD_VALLEY);
-	// patch noise are either + 4 or + 5 either way we cache those since they aren't fixed to a seed.
-	private static final int THRESHOLD_PATCH = Runtime.getRuntime().availableProcessors() * 2 * 2;
-	private static final HashMap<Long, OctavePerlinNoiseSampler> CACHED_PATCH_NOISE = new HashMap<>(THRESHOLD_PATCH);
+
+	// Nearby seeds share samplers. Bound each cache even when seeds arrive out of order.
+	private static final Map<Long, OctavePerlinNoiseSampler> CACHED_VALLEY_NOISE = noiseCache(Runtime.getRuntime().availableProcessors() * 8);
+	private static final Map<Long, OctavePerlinNoiseSampler> CACHED_PATCH_NOISE = noiseCache(Runtime.getRuntime().availableProcessors() * 4);
+
+	private static Map<Long, OctavePerlinNoiseSampler> noiseCache(int capacity) {
+		return Collections.synchronizedMap(new LinkedHashMap<Long, OctavePerlinNoiseSampler>(capacity, 0.75F, true) {
+			@Override
+			protected boolean removeEldestEntry(Map.Entry<Long, OctavePerlinNoiseSampler> eldest) {
+				return size() > capacity;
+			}
+		});
+	}
 
 	private final long worldSeed;
 	private Quad<Block[], OctaveSimplexNoiseSampler, OctaveSimplexNoiseSampler, OctaveSimplexNoiseSampler> badlandsSurface = null;
@@ -79,7 +85,6 @@ public class StaticNoiseSource {
 				OctavePerlinNoiseSampler sampler = CACHED_VALLEY_NOISE.computeIfAbsent(this.getWorldSeed() + i, key -> new OctavePerlinNoiseSampler(new JRand(key), Collections.singletonList(-4)));
 				valleyNoise.add(sampler);
 			}
-			this.purgeCache(THRESHOLD_VALLEY);
 		}
 		return this.valleyNoise;
 	}
@@ -91,26 +96,8 @@ public class StaticNoiseSource {
 			this.patchNoise = new ArrayList<>();
 			this.patchNoise.add(CACHED_PATCH_NOISE.computeIfAbsent(this.getWorldSeed() + souldSandSize, key -> new OctavePerlinNoiseSampler(new JRand(key), Collections.singletonList(0))));
 			this.patchNoise.add(CACHED_PATCH_NOISE.computeIfAbsent(this.getWorldSeed() + basaltSize, key -> new OctavePerlinNoiseSampler(new JRand(key), Collections.singletonList(0))));
-			this.purgeCache(THRESHOLD_PATCH);
 		}
 		return this.patchNoise;
-	}
-
-	private void purgeCache(int treshold) {
-		if(CACHED_VALLEY_NOISE.size() > treshold) {
-			// we assumed correct order
-			List<Long> worldSeeds = CACHED_VALLEY_NOISE.keySet().stream()
-				.filter(e -> e < this.getWorldSeed())
-				.collect(Collectors.toList());
-			worldSeeds.forEach(CACHED_VALLEY_NOISE::remove);
-			if(CACHED_VALLEY_NOISE.size() > treshold) {
-				// in case someone didn't get the memo we remove all the seeds not in the range current;current+20
-				worldSeeds = CACHED_VALLEY_NOISE.keySet().stream()
-					.filter(e -> e > this.getWorldSeed() + treshold)
-					.collect(Collectors.toList());
-				worldSeeds.forEach(CACHED_VALLEY_NOISE::remove);
-			}
-		}
 	}
 
 	/**

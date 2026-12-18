@@ -55,6 +55,11 @@ public abstract class MultiNoiseBiomeSource extends LayeredBiomeSource<IntBiomeL
 	}
 
 	@Override
+	protected boolean usesNoiseY() {
+		return this.is3D();
+	}
+
+	@Override
 	public Biome getBiomeForNoiseGen(int x, int y, int z) {
 		return Biomes.REGISTRY.get(this.full.get(x, y, z));
 	}

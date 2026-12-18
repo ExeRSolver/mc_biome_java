@@ -23,7 +23,8 @@ public class BoolLayerCache {
 
 	public boolean get(int x, int y, int z, Sampler sampler) {
 		long key = this.uniqueHash(x, y, z);
-		int id = this.murmur64(key) & this.mask;
+		// Keep the End's 25x25 island search in distinct slots of the 1024-entry cache.
+		int id = (y == 0 ? x + 275 * z : this.murmur64(key)) & this.mask;
 
 		if(this.keys[id] == key) {
 			return this.values[id];

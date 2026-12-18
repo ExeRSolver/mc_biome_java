@@ -162,10 +162,9 @@ public abstract class BiomeLayer {
 	}
 
 	public int nextInt(int bound) {
-		// warning for JDK lower than 1.9 its important to left the (long) cast
-		// @formatter:off
-        int i = (int)Math.floorMod(this.localSeed >> 24, (long)bound);
-        // @formatter:on
+		long bits = this.localSeed >> 24;
+		// Scale layers choose between two or four values. A mask is exact even for negative seeds.
+		int i = bound == 2 || bound == 4 ? (int)bits & (bound - 1) : (int)Math.floorMod(bits, (long)bound);
 		this.localSeed = SeedMixer.mixSeed(this.localSeed, this.layerSeed);
 		return i;
 	}

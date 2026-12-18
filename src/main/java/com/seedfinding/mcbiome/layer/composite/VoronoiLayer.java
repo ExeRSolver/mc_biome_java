@@ -9,6 +9,8 @@ public class VoronoiLayer extends IntBiomeLayer {
 
 	private final long seed;
 	private final boolean is3D;
+	private final double[] offsets = new double[8 * 3];
+	private int cellX = Integer.MAX_VALUE, cellY, cellZ;
 
 	public VoronoiLayer(MCVersion version, long worldSeed, boolean is3D, IntBiomeLayer parent) {
 		super(version, worldSeed, version.isOlderThan(MCVersion.v1_15) ? 10L : 0L, parent);
@@ -31,23 +33,22 @@ public class VoronoiLayer extends IntBiomeLayer {
 		return new double[] {d1, d2};
 	}
 
-	private static double calcSquaredDistance(long seed, int x, int y, int z, double xFraction, double yFraction, double zFraction) {
+	private void setOffset(int index, int x, int y, int z) {
 		long mixedSeed = SeedMixer.mixSeed(seed, x);
 		mixedSeed = SeedMixer.mixSeed(mixedSeed, y);
 		mixedSeed = SeedMixer.mixSeed(mixedSeed, z);
 		mixedSeed = SeedMixer.mixSeed(mixedSeed, x);
 		mixedSeed = SeedMixer.mixSeed(mixedSeed, y);
 		mixedSeed = SeedMixer.mixSeed(mixedSeed, z);
-		double d = distribute(mixedSeed);
+		this.offsets[index] = distribute(mixedSeed);
 		mixedSeed = SeedMixer.mixSeed(mixedSeed, seed);
-		double e = distribute(mixedSeed);
+		this.offsets[index + 1] = distribute(mixedSeed);
 		mixedSeed = SeedMixer.mixSeed(mixedSeed, seed);
-		double f = distribute(mixedSeed);
-		return square(zFraction + f) + square(yFraction + e) + square(xFraction + d);
+		this.offsets[index + 2] = distribute(mixedSeed);
 	}
 
 	private static double distribute(long seed) {
-		double d = (double)(int)Math.floorMod(seed >> 24, 1024L) / 1024.0D;
+		double d = ((seed >> 24) & 1023L) / 1024.0D;
 		return (d - 0.5D) * 0.9D;
 	}
 
@@ -107,42 +108,44 @@ public class VoronoiLayer extends IntBiomeLayer {
 	}
 
 	private int sample15plus(int x, int y, int z) {
-		int i = x - 2;
-		int j = y - 2;
-		int k = z - 2;
-		int l = i >> 2;
-		int m = j >> 2;
-		int n = k >> 2;
-		double d = (double)(i & 3) / 4.0D;
-		double e = (double)(j & 3) / 4.0D;
-		double f = (double)(k & 3) / 4.0D;
-		double[] ds = new double[8];
+		x -= 2;
+		y -= 2;
+		z -= 2;
+		int baseX = x >> 2;
+		int baseY = y >> 2;
+		int baseZ = z >> 2;
 
-		for(int cell = 0; cell < 8; ++cell) {
-			boolean bl = (cell & 4) == 0;
-			boolean bl2 = (cell & 2) == 0;
-			boolean bl3 = (cell & 1) == 0;
-			int aa = bl ? l : l + 1;
-			int ab = bl2 ? m : m + 1;
-			int ac = bl3 ? n : n + 1;
-			double g = bl ? d : d - 1.0D;
-			double h = bl2 ? e : e - 1.0D;
-			double s = bl3 ? f : f - 1.0D;
-			ds[cell] = calcSquaredDistance(this.seed, aa, ab, ac, g, h, s);
+		// All blocks in a 4x4x4 cell share the same eight corner offsets.
+		if (baseX != cellX || baseY != cellY || baseZ != cellZ) {
+			for (int corner = 0; corner < 8; corner++) {
+				this.setOffset(3 * corner, baseX + (corner >> 2), baseY + ((corner >> 1) & 1), baseZ + (corner & 1));
+			}
+			cellX = baseX;
+			cellY = baseY;
+			cellZ = baseZ;
 		}
 
+		double fx = (x & 3) / 4.0D;
+		double fy = (y & 3) / 4.0D;
+		double fz = (z & 3) / 4.0D;
 		int index = 0;
-		double min = ds[0];
+		double min = Double.POSITIVE_INFINITY;
 
-		for(int cell = 1; cell < 8; ++cell) {
-			if(ds[cell] >= min) continue;
-			index = cell;
-			min = ds[cell];
+		for (int corner = 0; corner < 8; ++corner) {
+			int offset = 3 * corner;
+			double dx = fx - (corner >> 2) + offsets[offset];
+			double dy = fy - ((corner >> 1) & 1) + offsets[offset + 1];
+			double dz = fz - (corner & 1) + offsets[offset + 2];
+			double distance = square(dz) + square(dy) + square(dx);
+			if (distance < min) {
+				index = corner;
+				min = distance;
+			}
 		}
 
-		int xFinal = (index & 4) == 0 ? l : l + 1;
-		int yFinal = (index & 2) == 0 ? m : m + 1;
-		int zFinal = (index & 1) == 0 ? n : n + 1;
+		int xFinal = baseX + (index >> 2);
+		int yFinal = baseY + ((index >> 1) & 1);
+		int zFinal = baseZ + (index & 1);
 		return this.getParent(IntBiomeLayer.class).get(xFinal, this.is3D ? yFinal : 0, zFinal);
 	}
 

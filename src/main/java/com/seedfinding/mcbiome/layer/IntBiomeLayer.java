@@ -7,7 +7,14 @@ import com.seedfinding.mccore.version.MCVersion;
 
 public abstract class IntBiomeLayer extends BiomeLayer {
 
-	private final IntLayerCache layerCache = new IntLayerCache(1024);
+	private IntLayerCache layerCache;
+
+	private IntLayerCache cache() {
+		// Coarse layers cover a much smaller grid for the same area of the world.
+		if (this.layerCache == null)
+			this.layerCache = new IntLayerCache(this.scale >= 128 ? 256 : 1024);
+		return this.layerCache;
+	}
 
 	public IntBiomeLayer(MCVersion version, BiomeLayer... parents) {
 		super(version, parents);
@@ -26,7 +33,7 @@ public abstract class IntBiomeLayer extends BiomeLayer {
 	}
 
 	public int get(int x, int y, int z) {
-		return this.layerCache.get(x, y, z, this::sample);
+		return this.cache().get(x, y, z, this::sample);
 	}
 
 	public abstract int sample(int x, int y, int z);
@@ -42,7 +49,7 @@ public abstract class IntBiomeLayer extends BiomeLayer {
 			if(biomeLayer == null) {
 				for(int offX = 0; offX < xSize; offX++) {
 					for(int offZ = 0; offZ < zSize; offZ++) {
-						this.layerCache.forceStoreAndGet(x + offX, 0, z + offZ, this::sample);
+						this.cache().forceStoreAndGet(x + offX, 0, z + offZ, this::sample);
 					}
 				}
 				return;
@@ -51,7 +58,7 @@ public abstract class IntBiomeLayer extends BiomeLayer {
 			((IntBiomeLayer)biomeLayer)._sample((x >> shift) - 1, (z >> shift) - 1, xSize + 2, zSize + 2);
 			for(int offX = 0; offX < xSize; offX++) {
 				for(int offZ = 0; offZ < zSize; offZ++) {
-					this.layerCache.get(x + offX, 0, z + offZ, this::sample);
+					this.get(x + offX, 0, z + offZ);
 				}
 			}
 			return;
@@ -59,15 +66,10 @@ public abstract class IntBiomeLayer extends BiomeLayer {
 	}
 
 	public int[] sample(int x, int y, int z, int xSize, int ySize, int zSize) {
-		try {
-			this._sample(x, z, xSize, zSize);
-		} catch(UnsupportedOperationException e) {
-			e.printStackTrace();
-		}
 		int[] ids = new int[xSize * zSize];
 		for(int offX = 0; offX < xSize; offX++) {
 			for(int offZ = 0; offZ < zSize; offZ++) {
-				ids[offX * zSize + offZ] = this.layerCache.get(x + offX, 0, z + offZ, this::sample);
+				ids[offX * zSize + offZ] = this.get(x + offX, 0, z + offZ);
 			}
 		}
 		return ids;

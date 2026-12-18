@@ -31,7 +31,7 @@ public class NetherBiomeSource extends MultiNoiseBiomeSource {
 			this.layers.add(this.full = new MultiNoiseLayer17(this.getVersion(), this.getWorldSeed(), this.threeDimensional, this.biomePoints));
 			this.layers.add(this.voronoi = new VoronoiLayer(this.getVersion(), this.getWorldSeed(), true, this.full));
 		} else {
-			this.layers.add(this.full = new MultiNoiseLayer17(this.getVersion(), this.getWorldSeed(), this.threeDimensional, this.biomePoints) {
+			this.layers.add(this.full = new MultiNoiseLayer17(this.getVersion(), this.getWorldSeed(), false, null) {
 				@Override
 				public int sample(int x, int y, int z) {
 					return Biomes.NETHER_WASTES.getId();

@@ -30,19 +30,28 @@ public class EndHeightLayer extends FloatBiomeLayer {
 		}
 
 		height = clamp(height);
+		if (height == 80.0F || Float.isNaN(height))
+			return height;
 
+		BoolBiomeLayer islands = this.getParent(BoolBiomeLayer.class);
 		for(int rx = -12; rx <= 12; ++rx) {
+			int smoothX = oddX - rx * 2;
 			for(int rz = -12; rz <= 12; ++rz) {
+				int smoothZ = oddZ - rz * 2;
+				int distanceSquared = smoothX * smoothX + smoothZ * smoothZ;
+				// Even at the minimum elevation of 9, more distant islands clamp to -100.
+				if (distanceSquared * 81 >= 200 * 200)
+					continue;
+
 				long shiftedX = scaledX + rx; // this is under 32 bits since the max is 15M+12 at max
 				long shiftedZ = scaledZ + rz;
-				if(shiftedX * shiftedX + shiftedZ * shiftedZ > 4096L
-					&& this.getParent(BoolBiomeLayer.class).get((int)shiftedX, 0, (int)shiftedZ)) {
+				if (shiftedX * shiftedX + shiftedZ * shiftedZ > 4096L && islands.get((int)shiftedX, 0, (int)shiftedZ)) {
 					float elevation = (Math.abs((float)shiftedX) * 3439.0F + Math.abs((float)shiftedZ) * 147.0F) % 13.0F + 9.0F;
-					float smoothX = (float)(oddX - rx * 2);
-					float smoothZ = (float)(oddZ - rz * 2);
-					float noise = 100.0F - (float)Math.sqrt(smoothX * smoothX + smoothZ * smoothZ) * elevation;
+					float noise = 100.0F - (float)Math.sqrt(distanceSquared) * elevation;
 					noise = clamp(noise);
 					height = Math.max(height, noise);
+					if (height == 80.0F)
+						return height;
 				}
 			}
 		}

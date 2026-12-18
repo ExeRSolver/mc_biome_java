@@ -54,7 +54,14 @@ public abstract class BiomeSource {
 
 	public abstract Biome getBiomeForNoiseGen(int x, int y, int z);
 
+	protected boolean usesNoiseY() {
+		return true;
+	}
+
 	public boolean iterateUniqueBiomes(int x, int y, int z, int radius, Predicate<Biome> shouldContinue) {
+		if (!this.usesNoiseY())
+			return this.iterateUniqueBiomes(x, z, radius, shouldContinue);
+
 		int i = x - radius >> 2;
 		int j = y - radius >> 2;
 		int k = z - radius >> 2;
@@ -76,11 +83,8 @@ public abstract class BiomeSource {
 
 					Biome b = this.getBiomeForNoiseGen(u, v, w);
 
-					if(!set.contains(b.getId())) {
-						if(!shouldContinue.test(b)) return false;
-					}
-
-					set.add(b.getId());
+					if (set.add(b.getId()) && !shouldContinue.test(b))
+						return false;
 				}
 			}
 		}
@@ -105,11 +109,8 @@ public abstract class BiomeSource {
 
 				Biome b = this.getBiomeForNoiseGen(u, 0, w);
 
-				if(!set.contains(b.getId())) {
-					if(!shouldContinue.test(b)) return false;
-				}
-
-				set.add(b.getId());
+				if (set.add(b.getId()) && !shouldContinue.test(b))
+					return false;
 			}
 		}
 
@@ -138,14 +139,9 @@ public abstract class BiomeSource {
 
 		for(int depth = s; depth <= radius; depth += increment) {
 			for(int oz = -depth; oz <= depth; oz += increment) {
-				boolean isZEdge = Math.abs(oz) == depth;
-
-				for(int ox = -depth; ox <= depth; ox += increment) {
-					if(checkByLayer) {
-						boolean isXEdge = Math.abs(ox) == depth;
-						if(!isXEdge && !isZEdge) continue;
-					}
-
+				// Interior rows of a search ring only have two points on the perimeter.
+				int stepX = checkByLayer && Math.abs(oz) < depth ? 2 * depth : increment;
+				for (int ox = -depth; ox <= depth; ox += stepX) {
 					int x = centerX + ox;
 					int z = centerZ + oz;
 
