@@ -40,20 +40,19 @@ public class OceanTemperatureLayer extends IntBiomeLayer {
 
 		@Override
 		public int sample(int x, int y, int z) {
-			int fullStackCenter = this.getParent(0, IntBiomeLayer.class).get(x, y, z);
+			IntBiomeLayer land = this.getParent(0, IntBiomeLayer.class);
+			int fullStackCenter = land.get(x, y, z);
 			if(!Biome.isOcean(fullStackCenter)) return fullStackCenter;
 
 			int oceanStackCenter = this.getParent(1, IntBiomeLayer.class).get(x, y, z);
 
-			for(int rx = -8; rx <= 8; rx += 4) {
-				for(int rz = -8; rz <= 8; rz += 4) {
-					int shiftedXZ = this.getParent(0, IntBiomeLayer.class).get(x + rx, y, z + rz);
-					if(Biome.isOcean(shiftedXZ)) continue;
-
-					if(oceanStackCenter == Biomes.WARM_OCEAN.getId()) {
-						return Biomes.LUKEWARM_OCEAN.getId();
-					} else if(oceanStackCenter == Biomes.FROZEN_OCEAN.getId()) {
-						return Biomes.COLD_OCEAN.getId();
+			boolean warm = oceanStackCenter == Biomes.WARM_OCEAN.getId();
+			if (warm || oceanStackCenter == Biomes.FROZEN_OCEAN.getId()) {
+				for (int rx = -8; rx <= 8; rx += 4) {
+					for (int rz = -8; rz <= 8; rz += 4) {
+						if (!Biome.isOcean(land.get(x + rx, y, z + rz))) {
+							return warm ? Biomes.LUKEWARM_OCEAN.getId() : Biomes.COLD_OCEAN.getId();
+						}
 					}
 				}
 			}

@@ -21,9 +21,13 @@ public class IntLayerCache {
 		this.mask = (int)Mth.getMask(Long.numberOfTrailingZeros(capacity));
 	}
 
+	private int index(int x, int y, int z, long key) {
+		return (y == 0 ? x + 275 * z : this.murmur64(key)) & this.mask;
+	}
+
 	public int get(int x, int y, int z, Sampler sampler) {
 		long key = this.uniqueHash(x, y, z);
-		int id = this.murmur64(key) & this.mask;
+		int id = this.index(x, y, z, key);
 
 		if(this.keys[id] == key) {
 			return this.values[id];
@@ -37,7 +41,7 @@ public class IntLayerCache {
 
 	public int getWithoutStore(int x, int y, int z, Sampler sampler) {
 		long key = this.uniqueHash(x, y, z);
-		int id = this.murmur64(key) & this.mask;
+		int id = this.index(x, y, z, key);
 
 		if(this.keys[id] == key) {
 			return this.values[id];
@@ -48,7 +52,7 @@ public class IntLayerCache {
 
 	public int forceStoreAndGet(int x, int y, int z, Sampler sampler) {
 		long key = this.uniqueHash(x, y, z);
-		int id = this.murmur64(key) & this.mask;
+		int id = this.index(x, y, z, key);
 		int value = sampler.sample(x, y, z);
 		this.keys[id] = key;
 		this.values[id] = value;

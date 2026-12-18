@@ -14,7 +14,6 @@ public class RiverLayer extends IntBiomeLayer {
 	@Override
 	public int sample(int x, int y, int z) {
 		int landStackCenter = this.getParent(0, IntBiomeLayer.class).get(x, y, z);
-		int riverStackCenter = this.getParent(1, IntBiomeLayer.class).get(x, y, z);
 
 		if(this.getVersion().isOlderOrEqualTo(MCVersion.v1_6_4)) {
 			// Warning this is the only case like so because isOcean have Frozen ocean which is bypassed everywhere except here
@@ -22,6 +21,7 @@ public class RiverLayer extends IntBiomeLayer {
 			if(landStackCenter == Biomes.OCEAN.getId()) return landStackCenter;
 		} else if(Biome.isOcean(landStackCenter)) return landStackCenter;
 
+		int riverStackCenter = this.getParent(1, IntBiomeLayer.class).get(x, y, z);
 		if(riverStackCenter == Biomes.RIVER.getId()) {
 			if(this.getVersion().isOlderOrEqualTo(MCVersion.vb1_8_1)) {
 				// FROZEN RIVER didn't exists back then nor SNOWY_TAIGA but let's not play with fire (98%)
